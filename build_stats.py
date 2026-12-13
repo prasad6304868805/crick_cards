@@ -60,7 +60,7 @@ for fmt,slug in [('IPL','ipl')]:
  def matches(n): return pool[n]['bat'][0]
  # Require meaningful contributions in both disciplines.
  eligible=[n for n in pool if runs(n)>=100 and wickets(n)>=10]
- rankings=[('All-rounder',60,sorted(eligible,key=lambda n:(runs(n)+20*wickets(n),wickets(n),runs(n),n),reverse=True)),('Batsman',80,sorted(pool,key=lambda n:(runs(n),matches(n),n),reverse=True)),('Bowler',80,sorted(pool,key=lambda n:(wickets(n),matches(n),n),reverse=True))]
+ rankings=[('All-rounder',60,sorted(eligible,key=lambda n:(runs(n)+20*wickets(n),wickets(n),runs(n),n),reverse=True)),('Batsman',70,sorted(pool,key=lambda n:(runs(n),matches(n),n),reverse=True)),('Bowler',70,sorted(pool,key=lambda n:(wickets(n),matches(n),n),reverse=True))]
  selected=set()
  for role,quota,ranking in rankings:
   added=0
@@ -71,7 +71,7 @@ for fmt,slug in [('IPL','ipl')]:
    if added>=quota:break
   if added!=quota:raise RuntimeError(f'{role}: only {added} of {quota} eligible players')
   print(role,added,flush=True)
- assert len(selected)==220
+ assert len(selected)==200
  out[fmt]={n:pool[n] for n in sorted(selected)}
  print(fmt,len(out[fmt]),'selected from',len(pool),'with Wikipedia identity:',sum(bool(x['wiki']) for x in out[fmt].values()),flush=True)
  with open('players.json.tmp','w') as f:json.dump(out,f)
