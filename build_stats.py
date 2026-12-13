@@ -1,10 +1,15 @@
 import json,zipfile,urllib.request,io,collections,os,csv
 # Register provides stable identity and explicit Wikipedia page IDs.
 registry={}
-try:
- raw=urllib.request.urlopen('https://cricsheet.org/register/people.csv',timeout=60).read().decode('utf-8-sig')
- registry={r['identifier']:r for r in csv.DictReader(io.StringIO(raw))}
-except Exception as e: print('Register unavailable:',e,flush=True)
+for source in ('https://cricsheet.org/register/people.csv','https://raw.githubusercontent.com/cricsheet/register/master/people.csv','https://raw.githubusercontent.com/cricsheet/register/main/people.csv'):
+ try:
+  raw=urllib.request.urlopen(source,timeout=60).read().decode('utf-8-sig')
+  rows=csv.DictReader(io.StringIO(raw))
+  if 'identifier' not in (rows.fieldnames or []): raise ValueError('Invalid register CSV')
+  registry={r['identifier']:r for r in rows}
+  if registry: break
+ except Exception as e: print('Register source unavailable:',source,e,flush=True)
+print('Register identities:',len(registry),flush=True)
 out={}
 for fmt,slug in [('IPL','ipl')]:
  url=f'https://cricsheet.org/downloads/{slug}_json.zip'
@@ -47,7 +52,7 @@ for fmt,slug in [('IPL','ipl')]:
  out[fmt]={}
  for n,a in P.items():
   if not a['Matches']:continue
-  g=a.get; person=registry.get(identities.get(n),{}); full=person.get('name') or n; page=person.get('key_wikipedia') or ''; out[fmt][n]={'fullName':full,'wiki':page,'team':a['teams'].most_common(1)[0][0],'bat':[g('Matches'),g('Innings'),g('Runs'),g('Highest'),div(g('Runs'),g('Innings')-g('NotOuts')),div(100*g('Runs'),g('Balls')),g('Centuries'),g('Fifties'),g('Fours'),g('Sixes'),g('NotOuts'),g('Balls'),g('Doubles'),g('Ducks')],'bowl':[g('BowlInnings'),g('BowlBalls'),g('Wickets'),'/'.join(map(str,g('Best'))) if g('BowlInnings') else None,div(g('Conceded'),g('Wickets')),div(6*g('Conceded'),g('BowlBalls')),div(g('BowlBalls'),g('Wickets')),g('FiveHauls'),g('Catches'),g('Stumpings'),g('RunOuts'),g('Conceded'),'/'.join(map(str,g('BestMatch'))) if g('BowlInnings') else None,g('FourHauls'),g('TenHauls')]}
+  g=a.get; person=registry.get(identities.get(n),{}); full=person.get('name') or n; page=person.get('key_wikipedia') or person.get('wikipedia') or ''; out[fmt][n]={'fullName':full,'wiki':page,'team':a['teams'].most_common(1)[0][0],'bat':[g('Matches'),g('Innings'),g('Runs'),g('Highest'),div(g('Runs'),g('Innings')-g('NotOuts')),div(100*g('Runs'),g('Balls')),g('Centuries'),g('Fifties'),g('Fours'),g('Sixes'),g('NotOuts'),g('Balls'),g('Doubles'),g('Ducks')],'bowl':[g('BowlInnings'),g('BowlBalls'),g('Wickets'),'/'.join(map(str,g('Best'))) if g('BowlInnings') else None,div(g('Conceded'),g('Wickets')),div(6*g('Conceded'),g('BowlBalls')),div(g('BowlBalls'),g('Wickets')),g('FiveHauls'),g('Catches'),g('Stumpings'),g('RunOuts'),g('Conceded'),'/'.join(map(str,g('BestMatch'))) if g('BowlInnings') else None,g('FourHauls'),g('TenHauls')]}
  # Keep recognizable IPL regulars and leading specialists, not random fringe players.
  pool=out[fmt]
  rankings=[sorted(pool,key=lambda n:(pool[n]['bat'][2],pool[n]['bat'][0],n),reverse=True),sorted(pool,key=lambda n:(pool[n]['bowl'][2],pool[n]['bat'][0],n),reverse=True),sorted(pool,key=lambda n:(pool[n]['bat'][0],n),reverse=True)]
@@ -59,6 +64,6 @@ for fmt,slug in [('IPL','ipl')]:
    selected.add(n);added+=1
    if added>=quota:break
  out[fmt]={n:pool[n] for n in sorted(selected)}
- print(fmt,len(out[fmt]),'selected from',len(pool),flush=True)
+ print(fmt,len(out[fmt]),'selected from',len(pool),'with Wikipedia identity:',sum(bool(x['wiki']) for x in out[fmt].values()),flush=True)
  with open('players.json.tmp','w') as f:json.dump(out,f)
 os.replace('players.json.tmp','players.json')
