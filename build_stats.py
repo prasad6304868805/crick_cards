@@ -53,16 +53,25 @@ for fmt,slug in [('IPL','ipl')]:
  for n,a in P.items():
   if not a['Matches']:continue
   g=a.get; person=registry.get(identities.get(n),{}); full=person.get('name') or n; page=person.get('key_wikipedia') or person.get('wikipedia') or ''; out[fmt][n]={'fullName':full,'wiki':page,'team':a['teams'].most_common(1)[0][0],'bat':[g('Matches'),g('Innings'),g('Runs'),g('Highest'),div(g('Runs'),g('Innings')-g('NotOuts')),div(100*g('Runs'),g('Balls')),g('Centuries'),g('Fifties'),g('Fours'),g('Sixes'),g('NotOuts'),g('Balls'),g('Doubles'),g('Ducks')],'bowl':[g('BowlInnings'),g('BowlBalls'),g('Wickets'),'/'.join(map(str,g('Best'))) if g('BowlInnings') else None,div(g('Conceded'),g('Wickets')),div(6*g('Conceded'),g('BowlBalls')),div(g('BowlBalls'),g('Wickets')),g('FiveHauls'),g('Catches'),g('Stumpings'),g('RunOuts'),g('Conceded'),'/'.join(map(str,g('BestMatch'))) if g('BowlInnings') else None,g('FourHauls'),g('TenHauls')]}
- # Keep recognizable IPL regulars and leading specialists, not random fringe players.
+ # Rank all-rounders first, then remaining batting and bowling specialists.
  pool=out[fmt]
- rankings=[sorted(pool,key=lambda n:(pool[n]['bat'][2],pool[n]['bat'][0],n),reverse=True),sorted(pool,key=lambda n:(pool[n]['bowl'][2],pool[n]['bat'][0],n),reverse=True),sorted(pool,key=lambda n:(pool[n]['bat'][0],n),reverse=True)]
+ def runs(n): return pool[n]['bat'][2]
+ def wickets(n): return pool[n]['bowl'][2]
+ def matches(n): return pool[n]['bat'][0]
+ # Require meaningful contributions in both disciplines.
+ eligible=[n for n in pool if runs(n)>=100 and wickets(n)>=10]
+ rankings=[('All-rounder',60,sorted(eligible,key=lambda n:(runs(n)+20*wickets(n),wickets(n),runs(n),n),reverse=True)),('Batsman',80,sorted(pool,key=lambda n:(runs(n),matches(n),n),reverse=True)),('Bowler',80,sorted(pool,key=lambda n:(wickets(n),matches(n),n),reverse=True))]
  selected=set()
- for ranking,quota in zip(rankings,(100,85,65)):
+ for role,quota,ranking in rankings:
   added=0
   for n in ranking:
    if n in selected:continue
    selected.add(n);added+=1
+   pool[n]['auctionRole']=role
    if added>=quota:break
+  if added!=quota:raise RuntimeError(f'{role}: only {added} of {quota} eligible players')
+  print(role,added,flush=True)
+ assert len(selected)==220
  out[fmt]={n:pool[n] for n in sorted(selected)}
  print(fmt,len(out[fmt]),'selected from',len(pool),'with Wikipedia identity:',sum(bool(x['wiki']) for x in out[fmt].values()),flush=True)
  with open('players.json.tmp','w') as f:json.dump(out,f)
